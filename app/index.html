@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beeat – The metronome you turn by hand</title>
+<meta name="description" content="A precise metronome for iPhone and Apple Watch. Drag to set the BPM, turn two wheels to build any time signature, and tap to detect a tempo.">
+<meta name="theme-color" content="#F48754">
+<meta property="og:title" content="Beeat">
+<meta property="og:description" content="The metronome you turn by hand. For iPhone and Apple Watch.">
+<meta property="og:image" content="https://mdelamata.github.io/beeat-support/app/img/icon.png">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{
+  --accent:#F9A04B; --red-deep:#F48754; --ink:#1F120A; --canvas:#FBF6EF; --card:#fff;
+  --fill:#F1EEE9; --border:#E2DDD5; --secondary:#7B766E;
+  --correct:#3FA45B; --mid:#F2B84B; --high:#7FAF8A;
+  --on-red-line:rgba(255,255,255,.30); --circle:rgba(31,18,10,.10);
+  
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Arial,sans-serif;
+  --bg:var(--accent); --fg:var(--ink);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:var(--font);font-weight:400;background:var(--bg);color:var(--fg);transition:background .6s ease,color .6s ease;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body[data-tone="cream"]{--bg:var(--canvas);--fg:var(--ink)}
+body[data-tone="ink"]{--bg:var(--ink);--fg:#F2EFEA}
+img{display:block;max-width:100%}
+a{color:inherit}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.eyebrow{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;font-weight:500;opacity:.8}
+h1,h2,h3{font-weight:500;letter-spacing:-.03em;line-height:1.02}
+h1{font-size:clamp(46px,8vw,96px)}
+h2{font-size:clamp(34px,5vw,60px)}
+p.lead{font-size:clamp(17px,2vw,21px);line-height:1.5;opacity:.88;max-width:34em}
+
+/* progress */
+#bar{position:fixed;inset:0 auto auto 0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:#fff;z-index:50;mix-blend-mode:difference}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:40;padding:14px 0;transition:background .4s,backdrop-filter .4s}
+nav.solid{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:500;font-size:19px;letter-spacing:-.02em}
+.brand img{width:34px;height:34px;border-radius:8px}
+.navcta{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--circle);text-decoration:none;font-size:15px;font-weight:500;transition:background .2s}
+.navcta:hover{background:rgba(31,18,10,.18)}
+body[data-tone="cream"] .navcta{background:var(--ink);color:#fff}
+
+/* badge */
+.badge{display:inline-block;transition:transform .2s}
+.badge:hover{transform:translateY(-2px) scale(1.03)}
+.badge img{height:56px;width:auto}
+
+/* staff decoration */
+.staff{position:absolute;left:0;right:0;pointer-events:none;display:grid;gap:22px}
+.staff i{display:block;height:2px;background:rgba(255,255,255,.14);border-radius:2px}
+
+/* phone with bezel */
+.phone{--w:300px;width:var(--w);aspect-ratio:1320/2868;position:relative;container-type:inline-size;flex:none;
+  filter:drop-shadow(0 40px 50px rgba(30,5,4,.35)) drop-shadow(0 8px 14px rgba(30,5,4,.25))}
+.phone .body{position:absolute;inset:-3.4cqw;border-radius:17.5cqw;
+  background:linear-gradient(145deg,#4a4a50 0%,#1b1b1d 18%,#0e0e10 50%,#232326 85%,#55555c 100%);padding:2.6cqw}
+.phone .body::before{content:"";position:absolute;inset:.7cqw;border-radius:16.8cqw;border:.5cqw solid #000;pointer-events:none}
+.phone .btn{position:absolute;background:#2b2b2f;width:1cqw;border-radius:1cqw}
+.phone .b1{left:-1cqw;top:22%;height:4.5%}.phone .b2{left:-1cqw;top:30%;height:8%}.phone .b3{left:-1cqw;top:40%;height:8%}
+.phone .b4{right:-1cqw;top:33%;height:12%}
+.phone .screen{position:absolute;inset:0;border-radius:13cqw;overflow:hidden;background:#000;z-index:1}
+.phone .screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity .55s ease,transform .8s ease}
+.phone .screen img.on{opacity:1;transform:none}
+.phone .island{position:absolute;z-index:3;top:2.4cqw;left:50%;width:28cqw;height:8.2cqw;margin-left:-14cqw;border-radius:8cqw;background:#000}
+.phone .gloss{position:absolute;inset:0;border-radius:13cqw;z-index:4;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,0) 30%)}
+
+/* hero */
+.hero{position:relative;min-height:100svh;padding:120px 0 80px;overflow:hidden;display:flex;align-items:center}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center;position:relative;z-index:2}
+.hero .app{display:flex;align-items:center;gap:16px;margin-bottom:28px}
+.hero .app img{width:84px;height:84px;border-radius:19px;box-shadow:0 10px 24px rgba(30,5,4,.35),0 0 0 1.5px rgba(255,255,255,.4)}
+.hero .app b{font-weight:500;font-size:22px;letter-spacing:-.02em;display:block}
+.hero .app span{opacity:.8;font-size:15px}
+.hero h1{margin-bottom:24px}
+.hero .row{display:flex;flex-wrap:wrap;gap:18px 24px;align-items:center;margin-top:34px}
+.hero .note{font-size:14px;opacity:.8}
+.hero .stage{display:flex;justify-content:center;position:relative}
+.hero .phone{--w:min(330px,70vw);transform:rotate(4deg) translateY(var(--py,0px));transition:transform .15s linear}
+.floaty{position:absolute;font-size:15px;font-weight:500;background:var(--card);color:var(--ink);border-radius:20px;padding:12px 18px;box-shadow:0 14px 30px rgba(30,5,4,.25);animation:bob 5s ease-in-out infinite}
+.floaty small{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--secondary);margin-bottom:2px}
+.floaty.f1{left:-4%;top:22%}
+.floaty.f2{right:-2%;bottom:20%;animation-delay:-2.4s;background:var(--ink);color:#fff}
+.floaty.f2 small{color:rgba(255,255,255,.6)}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.scrollhint{position:absolute;bottom:22px;left:50%;translate:-50% 0;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;opacity:.7;z-index:2}
+.scrollhint::after{content:"";display:block;width:1.5px;height:30px;margin:8px auto 0;background:currentColor;transform-origin:top;animation:drip 1.8s ease-in-out infinite}
+@keyframes drip{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+
+/* story */
+.story{position:relative}
+.story .wrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:60px}
+.story .sticky{position:sticky;top:0;height:100svh;display:flex;align-items:center;justify-content:center;order:2}
+.story .sticky .phone{--w:min(340px,calc((100svh - 120px)*.4601))}
+.steps{order:1}
+.step{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:18px;opacity:.25;transition:opacity .5s,transform .5s;transform:translateX(-14px)}
+.step.active{opacity:1;transform:none}
+.step .num{font-size:84px;font-weight:500;letter-spacing:-.05em;line-height:1;opacity:.5}
+.step .mini{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips span{font-size:14px;padding:8px 14px;border-radius:999px;background:var(--circle)}
+
+/* features */
+.features{padding:140px 0}
+.features header{max-width:760px;margin-bottom:56px}
+.features header h2{margin:14px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.tile{background:var(--card);color:var(--ink);border-radius:24px;padding:28px;grid-column:span 4;display:flex;flex-direction:column;gap:10px;min-height:230px;
+  opacity:0;transform:translateY(34px);transition:opacity .7s ease,transform .7s ease,box-shadow .3s}
+.tile.in{opacity:1;transform:none}
+.tile:hover{box-shadow:0 18px 40px rgba(27,27,29,.12);transform:translateY(-4px)}
+.tile.wide{grid-column:span 8}
+.tile.dark{background:var(--ink);color:#F2EFEA}
+.tile.accentt{background:var(--accent)}
+.tile .eyebrow{color:var(--secondary)} .tile.dark .eyebrow,.tile.accentt .eyebrow{color:inherit}
+.tile h3{font-size:26px;letter-spacing:-.02em;line-height:1.1}
+.tile p{font-size:16px;line-height:1.45;opacity:.78}
+.tile .big{font-size:72px;font-weight:500;letter-spacing:-.05em;line-height:1;margin-top:auto}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.modes b{font-weight:500;background:var(--fill);border:1.5px solid var(--border);border-radius:20px;padding:16px;font-size:17px}
+.modes small{display:block;color:var(--secondary);font-size:13px;margin-top:2px}
+.mastery{display:flex;gap:6px;margin-top:auto}
+.mastery i{flex:1;height:44px;border-radius:10px}
+.mastery .l{background:var(--accent)}.mastery .m{background:var(--mid)}.mastery .h{background:var(--high)}
+
+/* free vs pro */
+.plans{padding:140px 0;text-align:center}
+.plans h2{margin:14px auto 18px;max-width:14em}
+.plans p.lead{margin-inline:auto}
+.plancards{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;margin:52px auto 0;text-align:left}
+.plan{border-radius:28px;padding:32px;background:#232326;border:1.5px solid #33333A}
+.plan.pro{color:var(--ink);background:var(--accent);border-color:var(--accent)}
+.plan h3{font-size:30px;margin:8px 0 18px}
+.plan ul{list-style:none;padding:0;display:grid;gap:12px;font-size:16px;line-height:1.35}
+.plan li{padding-left:22px;position:relative}
+.plan li::before{content:"";position:absolute;left:0;top:.5em;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.7}
+
+/* cta */
+.cta{position:relative;padding:150px 0 110px;text-align:center;overflow:hidden;background:linear-gradient(160deg,#F48754,#FCCC44);color:var(--ink)}
+.cta .staff{top:50%;translate:0 -50%}
+.cta .wrap{position:relative;z-index:2}
+.cta img.icon{width:128px;height:128px;border-radius:29px;margin:0 auto 32px;box-shadow:0 18px 40px rgba(30,5,4,.4),0 0 0 2px rgba(255,255,255,.4)}
+.cta h2{margin-bottom:18px}
+.cta .badge{margin-top:34px}
+.cta .badge img{height:64px}
+footer{background:#FCCC44;color:var(--ink);padding:0 0 40px;text-align:center;font-size:14px}
+footer a{margin:0 10px}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .hero{padding-top:100px}
+  .hero .wrap{grid-template-columns:minmax(0,1fr);text-align:center}
+  .hero .app,.hero .row{justify-content:center}
+  .hero .stage{margin-top:20px}
+  .floaty{display:none}
+  .story .wrap{grid-template-columns:minmax(0,1fr)}
+  .story .sticky{display:none}
+  .step{min-height:auto;padding:70px 0;opacity:1;transform:none;align-items:center;text-align:center}
+  .step .mini{display:block;--w:min(270px,66vw);margin:20px 0 4px}
+  .step .mini.phone{--w:min(270px,66vw)}
+  .step .num{font-size:56px}
+  .chips{justify-content:center}
+  .tile,.tile.wide{grid-column:span 12}
+  .plancards{grid-template-columns:1fr}
+  .features,.plans{padding:90px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .rv,.tile{opacity:1;transform:none}
+}
+
+.hero{background:linear-gradient(160deg,#F48754,#FCCC44)}
+.chips span{background:rgba(31,18,10,.08)}
+.watchtile{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center}
+.watchtile div{display:grid;gap:10px}
+.watchtile img{width:170px;border-radius:44px;border:5px solid #4a4a50;background:#000}
+/* rings around the hero phone */
+.rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.rings i{grid-area:1/1;border-radius:50%;border:2px solid rgba(31,18,10,.14);width:var(--d);aspect-ratio:1;flex:none}
+.beats{display:flex;gap:8px;margin-top:auto}
+.beats i{flex:1;height:12px;border-radius:12px;background:rgba(31,18,10,.18);animation:beat 2s step-end infinite}
+.beats i:nth-child(1){height:18px;margin-top:-3px}
+.beats i:nth-child(2){animation-delay:.5s}.beats i:nth-child(3){animation-delay:1s}.beats i:nth-child(4){animation-delay:1.5s}
+@keyframes beat{0%{background:#1F120A}25%{background:rgba(31,18,10,.18)}}
+@media (max-width:900px){.watchtile{grid-template-columns:1fr;justify-items:start}}
+</style>
+</head>
+<body data-tone="accent">
+<div id="bar"></div>
+
+<nav id="nav"><div class="wrap">
+  <a class="brand" href="#top"><img src="img/icon.png" alt="">Beeat</a>
+  <a class="navcta" href="#get">Get the app</a>
+</div></nav>
+
+<header class="hero" id="top" data-tone="accent">
+  <div class="wrap">
+    <div>
+      <div class="app rv"><img src="img/icon.png" alt="Beeat app icon"><div><b>Beeat</b><span>Metronome</span></div></div>
+      <h1 class="rv">The beat is in<br>your hands.</h1>
+      <p class="lead rv">A precise metronome with nothing to fill in. Drag to set the speed, turn two wheels to build your time signature, and play.</p>
+      <div class="row rv">
+        <a class="badge" id="get" href="https://apps.apple.com/app/id1048921493" aria-label="Download on the App Store"><img src="img/appstore-badge.svg" alt="Download on the App Store"></a>
+        <span class="note">iPhone &amp; Apple Watch · Works offline</span>
+      </div>
+    </div>
+    <div class="stage rv">
+      <div class="rings" aria-hidden="true"><i style="--d:460px"></i><i style="--d:620px"></i><i style="--d:800px"></i></div>
+      <div class="phone" id="heroPhone">
+        <span class="btn b1"></span><span class="btn b2"></span><span class="btn b3"></span><span class="btn b4"></span>
+        <div class="body"></div>
+        <div class="screen"><img class="on" src="img/s04.png" alt="Beeat playing at 120 BPM in 4/4"></div>
+        <div class="island"></div><div class="gloss"></div>
+      </div>
+    </div>
+  </div>
+  <div class="scrollhint">Scroll</div>
+</header>
+
+<section class="story" id="story" data-tone="cream">
+  <div class="wrap">
+    <div class="steps">
+      <article class="step" data-i="0">
+        <div class="num">01</div>
+        <span class="eyebrow">The number</span>
+        <h2>Drag for speed.</h2>
+        <p class="lead">Slide the big number up or down, from 1 to 300 BPM. Go slowly for single steps, or flick to cross the whole range.</p>
+        
+        <div class="mini phone"><div class="body"></div><div class="screen"><img class="on" src="img/s01.png" alt=""></div><div class="island"></div></div>
+      </article>
+      <article class="step" data-i="1">
+        <div class="num">02</div>
+        <span class="eyebrow">The wheels</span>
+        <h2>Turn two wheels.<br>Build your beat.</h2>
+        <p class="lead">Beats per bar on the left, note value on the right. The numbers ride around the rim and click into place under your thumb.</p>
+        <div class="chips"><span>1 to 99 beats</span><span>Halves to 64ths</span><span>5/8? 7/16? Yes</span></div>
+        <div class="mini phone"><div class="body"></div><div class="screen"><img class="on" src="img/s02.png" alt=""></div><div class="island"></div></div>
+      </article>
+      <article class="step" data-i="2">
+        <div class="num">03</div>
+        <span class="eyebrow">Tap tempo</span>
+        <h2>Tap along.<br>Beeat finds the BPM.</h2>
+        <p class="lead">Tap the number to the music you hear. Four taps are enough, and every extra tap makes it more precise.</p>
+        
+        <div class="mini phone"><div class="body"></div><div class="screen"><img class="on" src="img/s03.png" alt=""></div><div class="island"></div></div>
+      </article>
+      <article class="step" data-i="3">
+        <div class="num">04</div>
+        <span class="eyebrow">Play</span>
+        <h2>Hear it. See it.</h2>
+        <p class="lead">A higher click marks the first beat of each bar, and the ring lights up beat by beat so you always know where you are.</p>
+        <div class="chips"><span>Plays with the screen locked</span><span>Mixes with other apps</span></div>
+        <div class="mini phone"><div class="body"></div><div class="screen"><img class="on" src="img/s04.png" alt=""></div><div class="island"></div></div>
+      </article>
+      <article class="step" data-i="4">
+        <div class="num">05</div>
+        <span class="eyebrow">Your colors</span>
+        <h2>Make it yours.</h2>
+        <p class="lead">Pick the two colors of the background from a palette of more than forty. The text adapts so it stays readable.</p>
+        
+        <div class="mini phone"><div class="body"></div><div class="screen"><img class="on" src="img/s05.png" alt=""></div><div class="island"></div></div>
+      </article>
+    </div>
+    <div class="sticky">
+      <div class="phone" id="storyPhone">
+        <span class="btn b1"></span><span class="btn b2"></span><span class="btn b3"></span><span class="btn b4"></span>
+        <div class="body"></div>
+        <div class="screen">
+          <img class="on" src="img/s01.png" alt="Beeat at 120 BPM in 4/4" data-i="0">
+          <img src="img/s02.png" alt="Time signature set to 5/8 with the wheels" data-i="1">
+          <img src="img/s03.png" alt="A tempo detected by tapping" data-i="2">
+          <img src="img/s04.png" alt="Beeat playing the fourth beat of a bar" data-i="3">
+          <img src="img/s05.png" alt="Beeat with a purple background" data-i="4">
+        </div>
+        <div class="island"></div><div class="gloss"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features" data-tone="cream">
+  <div class="wrap">
+    <header class="rv">
+      <h2>Simple to use.<br>Strict about time.</h2>
+      <p class="lead">Every click is placed by counting audio samples, so the beat holds steady however long you practise.</p>
+    </header>
+    <div class="grid">
+      <div class="tile wide dark watchtile">
+        <div><h3>Feel it on your wrist</h3>
+        <p>The Apple Watch app taps out the beat, with a stronger tap on the first of each bar. Turn the Digital Crown to change the speed. Your iPhone follows.</p></div>
+        <img src="img/watch.png" alt="Beeat on Apple Watch at 120 BPM">
+      </div>
+      <div class="tile accentt">
+        <h3>Steady</h3>
+        <p>The tempo can change while it plays, without a stutter.</p>
+        <div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="tile"><h3>Two thumbs, sideways</h3><p>Turn your iPhone and each wheel sits under a thumb.</p></div>
+      <div class="tile"><h3>Practise with your music</h3><p>Beeat plays along with other apps, so your backing track keeps going.</p></div>
+      <div class="tile"><h3>Private</h3><p>No account, no ads, no data collection.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta" data-tone="accent">
+  <div class="wrap">
+    <img class="icon rv" src="img/icon.png" alt="Beeat app icon">
+    <h2 class="rv">One, two, three, four.</h2>
+    <p class="lead rv" style="margin-inline:auto">Every metronome feature is included. A one-time purchase keeps your custom background colors.</p>
+    <a class="badge rv" href="https://apps.apple.com/app/id1048921493" aria-label="Download on the App Store"><img src="img/appstore-badge.svg" alt="Download on the App Store"></a>
+  </div>
+</section>
+<footer data-tone="accent">
+  <a href="../support.html">Support</a>·<a href="../privacy.html">Privacy</a>
+  <p style="margin-top:14px;font-size:12px">App Store is a service mark of Apple Inc.</p>
+</footer>
+
+<script>
+(()=>{
+const $=(s,c=document)=>[...c.querySelectorAll(s)];
+const body=document.body, nav=$('#nav')[0], bar=$('#bar')[0];
+
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+$('.rv,.tile').forEach((el,i)=>{el.style.transitionDelay=(el.classList.contains('tile')?(i%3)*80:0)+'ms';io.observe(el)});
+
+// story: active step swaps the screen in the sticky phone
+const imgs=$('#storyPhone .screen img'), steps=$('.step');
+const so=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting){
+    steps.forEach(s=>s.classList.toggle('active',s===e.target));
+    const i=+e.target.dataset.i; imgs.forEach(im=>im.classList.toggle('on',+im.dataset.i===i));
+  }
+}),{rootMargin:'-45% 0px -45% 0px'});
+steps.forEach(s=>so.observe(s));
+
+// background tone follows the section under the viewport middle
+const tones=$('[data-tone]').filter(el=>el!==body);
+function tone(){
+  const mid=innerHeight*.5; let t='accent';
+  for(const el of tones){const r=el.getBoundingClientRect(); if(r.top<=mid&&r.bottom>mid){t=el.dataset.tone;break}}
+  if(body.dataset.tone!==t)body.dataset.tone=t;
+}
+
+// scroll effects
+const hero=$('#heroPhone')[0];
+let tick=false;
+function onScroll(){
+  const y=scrollY, max=document.documentElement.scrollHeight-innerHeight;
+  bar.style.transform='scaleX('+(max>0?y/max:0)+')';
+  nav.classList.toggle('solid',y>40);
+  if(hero&&y<innerHeight*1.2){hero.style.setProperty('--py',(-y*.12)+'px');hero.style.transform='rotate('+(4-Math.min(y/innerHeight,1)*4)+'deg) translateY('+(-y*.12)+'px)'}
+  tone(); tick=false;
+}
+addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(onScroll)}},{passive:true});
+addEventListener('resize',onScroll);
+onScroll();
+
+// logo and "Get the app" scroll to the very top. Anchor links are unreliable in iOS Safari
+// (same hash twice does nothing, fixed nav), so scroll explicitly.
+$('a[href="#top"],a[href="#get"]').forEach(a=>a.addEventListener('click',e=>{
+  e.preventDefault();
+  scrollTo({top:0,left:0,behavior:'smooth'});
+  history.replaceState(null,'',location.pathname+location.search);
+}));
+})();
+</script>
+</body>
+</html>
